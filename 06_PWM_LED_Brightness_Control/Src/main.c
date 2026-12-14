@@ -15,7 +15,7 @@
 #define TIM2_CCER     (*(volatile uint32_t *)(TIM2_BASE + 0x20))
 #define TIM2_PSC      (*(volatile uint32_t *)(TIM2_BASE + 0x28))
 #define TIM2_ARR      (*(volatile uint32_t *)(TIM2_BASE + 0x2C))
-#define TIM2_CCR1     (*(volatile uint32_t *)(TIM2_BASE + 0x34))
+#define TIM2_CCR2     (*(volatile uint32_t *)(TIM2_BASE + 0x38))
 
 // ADC1 (Analog Okuma için)
 #define ADC1_BASE     0x40012400
@@ -33,15 +33,21 @@ void System_Init(void) {
 
     // 2. Pin Ayarları
     // PA0: Analog Input (0000) - Potansiyometre girişi
-    // PA5: Alternate Function Output Push-Pull (1011 -> 0xB) - LED çıkışı
-    GPIOA_CRL &= ~((0xF << 0) | (0xF << 20)); // Önce temizle
-    GPIOA_CRL |= (0xB << 20);                // PA5'i PWM çıkışı yap
+    // PA1: Alternate Function Output Push-Pull (0xB) - TIM2_CH2 PWM LED çıkışı
+    // NOT: PA5, STM32F103'te TIM2_CH1'e bağlı DEĞİLDİR. Bu yüzden PWM
+    // çıkışı PA1'e (TIM2_CH2) taşındı. LED'i PA1'e bağlayın.
+    GPIOA_CRL &= ~((0xF << 0) | (0xF << 4) | (0xF << 20)); // İlgili pinleri temizle
+    GPIOA_CRL |= (0xB << 4);                               // PA1'i PWM çıkışı yap
 }
 
 void ADC1_Init(void) {
     ADC1_CR2 |= (1 << 0);           // ADC Uyandır
     for(int i=0; i<1000; i++);      // Stabilizasyon beklemesi
-    ADC1_CR2 |= (1 << 2);           // Kalibrasyonu Başlat
+
+    ADC1_CR2 |= (1 << 3);           // Önce kalibrasyon kayıtlarını sıfırla (RSTCAL)
+    while(ADC1_CR2 & (1 << 3));
+
+    ADC1_CR2 |= (1 << 2);           // Kalibrasyonu Başlat (CAL)
     while(ADC1_CR2 & (1 << 2));     // Kalibrasyon bitene kadar bekle
 }
 
@@ -49,11 +55,12 @@ void PWM_Init(void) {
     TIM2_PSC = 0;                   // En hızlı sayım
     TIM2_ARR = 4095;                // Periyot 4095 (ADC ile birebir eşleşsin)
 
-    // PWM Mode 1: Kanal 1 için (OC1M = 110)
-    TIM2_CCMR1 |= (6 << 4);
+    // PWM Mode 1: Kanal 2 için (OC2M = 110)
+    TIM2_CCMR1 &= ~(7 << 12);
+    TIM2_CCMR1 |= (6 << 12);
 
-    // Kanal 1 çıkışını aktif et
-    TIM2_CCER |= (1 << 0);
+    // Kanal 2 çıkışını aktif et (CC2E)
+    TIM2_CCER |= (1 << 4);
 
     // Sayacı başlat
     TIM2_CR1 |= (1 << 0);
@@ -78,7 +85,7 @@ int main(void) {
         uint16_t adc_val = ADC1_Read();
 
         // 2. Değeri PWM doluluk oranına (Duty Cycle) aktar
-        // CCR1 değeri 0 ise LED söner, 4095 ise maksimum parlaklıkta yanar.
-        TIM2_CCR1 = adc_val;
+        // CCR2 değeri 0 ise LED söner, 4095 ise maksimum parlaklıkta yanar.
+        TIM2_CCR2 = adc_val;
     }
 }

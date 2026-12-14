@@ -17,9 +17,10 @@
 
 /* CAN Filtre Registerları */
 #define CAN_FMR       (*(volatile uint32_t *)0x40006600)
-#define CAN_FS1R      (*(volatile uint32_t *)0x40006604)
-#define CAN_FFA1R     (*(volatile uint32_t *)0x40006608)
-#define CAN_FA1R      (*(volatile uint32_t *)0x4000660C)
+#define CAN_FM1R      (*(volatile uint32_t *)0x40006604)
+#define CAN_FS1R      (*(volatile uint32_t *)0x4000660C)
+#define CAN_FFA1R     (*(volatile uint32_t *)0x40006614)
+#define CAN_FA1R      (*(volatile uint32_t *)0x4000661C)
 #define CAN_FiR1      (*(volatile uint32_t *)0x40006640)
 #define CAN_FiR2      (*(volatile uint32_t *)0x40006644)
 
@@ -41,7 +42,8 @@ void can_init(void) {
 
     CAN_FMR |= (1 << 0);
     CAN_FA1R &= ~(1 << 0);
-    CAN_FS1R |= (1 << 0);
+    CAN_FM1R &= ~(1 << 0);  // Maske modu
+    CAN_FS1R |= (1 << 0);   // 16-bit filtre ölçeği
     CAN_FiR1 = 0;
     CAN_FiR2 = 0;
     CAN_FA1R |= (1 << 0);
